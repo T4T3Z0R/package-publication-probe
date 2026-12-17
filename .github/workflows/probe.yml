@@ -1,46 +1,44 @@
 name: Native publication probe
-
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-
+    inputs:
+      expected_revision:
+        description: Exact disposable qualification commit
+        required: true
+        type: string
 permissions:
   contents: write
-
 concurrency:
   group: publication-probe
   cancel-in-progress: false
-
 jobs:
   probe:
     runs-on: ubuntu-latest
-    container: archlinux:latest
-    timeout-minutes: 35
-
+    container: ghcr.io/archlinux/archlinux@sha256:1b2a9bffe7068f1fdfddec3e2db27dbfe760114209cf4821c32c00d3baab1f13
+    timeout-minutes: 65
     defaults:
       run:
         shell: bash
-
     steps:
       - name: Prepare native Arch environment
         run: |
           set -euo pipefail
-          pacman -Syu --noconfirm --needed \
-            base-devel git curl python gnupg
+          test "$GITHUB_REPOSITORY_ID" = 1495553820
+          test "$GITHUB_REF" = refs/heads/r06-c3-service
+          pacman -Syu --noconfirm --needed base-devel git curl python gnupg libarchive zstd
           pacman --version
           gpg --version
-
-      - name: Execute publication experiment
+      - name: Execute isolated replacement publisher qualification
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          EXPECTED_REVISION: ${{ inputs.expected_revision }}
+          PYTHONDONTWRITEBYTECODE: '1'
         run: |
           set -euo pipefail
-          src="$(mktemp -d)"
+          test "$GITHUB_SHA" = "$EXPECTED_REVISION"
+          src=$(mktemp -d)
           git -C "$src" init
-          git -C "$src" fetch --depth=1 \
-            "https://github.com/$GITHUB_REPOSITORY.git" \
-            "$GITHUB_SHA"
+          git -C "$src" fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git -C "$src" checkout --detach FETCH_HEAD
-          test "$(git -C "$src" rev-parse HEAD)" = "$GITHUB_SHA"
-          python -u "$src/probe.py"
+          test "$(git -C "$src" rev-parse HEAD)" = "$EXPECTED_REVISION"
+          python -B -u "$src/probe-service.py"
