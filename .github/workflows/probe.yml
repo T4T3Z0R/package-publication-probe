@@ -24,11 +24,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY_ID" = 1495553820
-          test "$GITHUB_REF" = refs/heads/r06-c3-service
+          test "$GITHUB_REF" = refs/heads/r06-c3-quota-diagnostic
           pacman -Syu --noconfirm --needed base-devel git curl python gnupg libarchive zstd
           pacman --version
           gpg --version
-      - name: Execute isolated replacement publisher qualification
+      - name: Inspect frozen publisher quota accounting
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EXPECTED_REVISION: ${{ inputs.expected_revision }}
@@ -41,4 +41,4 @@ jobs:
           git -C "$src" fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git -C "$src" checkout --detach FETCH_HEAD
           test "$(git -C "$src" rev-parse HEAD)" = "$EXPECTED_REVISION"
-          python -B -u "$src/probe-service.py"
+          python -B -u "$src/probe-quota.py"
